@@ -1,0 +1,5 @@
+<!doctype html><html lang="en" data-palm-theme="midnight"><head><meta charset="utf-8"><title>Profile card</title></head><body><main id="host"><span id="keep">Keep</span></main><script type="module">
+import {mountProfileCard} from '../../dist/index.js';import '@palmui/tokens/palm.css';import '@palmui/styles/index.css';
+const events=[],card=mountProfileCard(document.querySelector('#host'),{name:'<Profile>',imageSrc:'/missing.png',verified:true,verifiedLabel:'Verified',saveLabel:'Save',contactLabel:'Contact',stats:[{label:'Rating',value:4.9,kind:'rating'}],onSavedChange:value=>events.push(value),onContact:()=>events.push('contact')});
+window.api={events,card};document.body.dataset.ready='true';
+</script></body></html>
