@@ -1,0 +1,6 @@
+<!doctype html><html lang="en" data-palm-theme="midnight"><head><meta charset="utf-8"><title>Avatars</title></head><body><main id="host"><span id="keep">Keep</span></main><script type="module">
+import {mountAvatar,mountAvatarGroup} from '../../dist/index.js';
+import '@palmui/tokens/palm.css';import '@palmui/styles/index.css';
+const host=document.querySelector('#host'), avatar=mountAvatar(host,{name:'<Ada Lovelace>',src:'/missing.png'}),items=[{id:1,name:'Grace Hopper'},{id:2,name:'Alan Turing'},{id:3,name:'Katherine Johnson'}],group=mountAvatarGroup(host,{items,max:2,moreLabel:n=>n+' more'});
+window.api={avatar,group,items};document.body.dataset.ready='true';
+</script></body></html>
