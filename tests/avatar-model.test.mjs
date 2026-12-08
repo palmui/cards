@@ -29,3 +29,11 @@ test('group rejects duplicate keys, including hidden items, before invoking the 
   assert.throws(()=>avatarGroupPresentation({items,max:1,moreLabel:()=>{called=true;return 'More'}}),/Duplicate avatar id/)
   assert.equal(called,false)
 })
+
+test('initials retain complete grapheme clusters for combining marks and emoji sequences',()=>{
+  assert.equal(avatarInitials('किरण शर्मा'),'किश')
+  assert.equal(avatarInitials('👩🏽‍💻 Developer'),'👩🏽‍💻D')
+  assert.equal(avatarInitials('🇸🇪'),'🇸🇪')
+  assert.equal(avatarInitials('q\u0301 Test'),'Q\u0301T')
+  assert.equal(avatarInitials('👩🏽‍💻 Developer','Custom'),'Custom')
+})
