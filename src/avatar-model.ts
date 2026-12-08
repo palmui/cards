@@ -47,6 +47,12 @@ export function avatarPresentation(props: AvatarProps) {
 
 export function avatarGroupPresentation(props: AvatarGroupProps) {
   const { items, max } = props
+  // Both renderers rely on stable, unique keys, including hidden avatars.
+  const keys = new Set<string | number>()
+  for (const item of items) {
+    if (keys.has(item.id)) throw new TypeError('Duplicate avatar id: ' + item.id)
+    keys.add(item.id)
+  }
   const limit = max === undefined || !Number.isFinite(max) ? items.length : Math.max(0, Math.trunc(max))
   const visible = items.slice(0, limit), hidden = items.slice(limit)
   const caption = hidden.length ? props.moreLabel?.(hidden.length) ?? 'Ещё ' + hidden.length : ''

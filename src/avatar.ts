@@ -93,14 +93,12 @@ export function mountAvatarGroup(host: HTMLElement, initial: AvatarGroupProps): 
   overflow.className = 'palm-ui-avatar-group__item'
   counter.setAttribute('role', 'img')
   overflow.append(counter)
-  let options = {...initial}, disposed = false
+  let options = {...initial}, disposed = false, revision = 0
   function render(next: AvatarGroupProps) {
-    const keys = new Set<string | number>()
-    for (const item of next.items) {
-      if (keys.has(item.id)) throw new TypeError('Duplicate avatar id: ' + item.id)
-      keys.add(item.id)
-    }
+    const ticket = ++revision
     const props = avatarGroupPresentation(next)
+    // The consumer's overflow label callback can synchronously replace or destroy this binding.
+    if (disposed || ticket !== revision) return
     const visibleKeys = new Set(props.visible.map(item => item.id))
     for (const [id, row] of rows) if (!visibleKeys.has(id)) { row.avatar.destroy(); row.item.remove(); rows.delete(id) }
     element.setAttribute('aria-label', props.label)

@@ -32,3 +32,19 @@ test('group reorders keyed nodes, names overflow and cleans up idempotently',asy
   await expect(group).toHaveCount(0)
   await expect(page.locator('#keep')).toHaveText('Keep')
 })
+
+test('overflow label cannot reattach a destroyed avatar group or overwrite a newer update',async({page})=>{
+  const group=page.getByRole('list')
+  await page.evaluate(()=>{
+    const {group}=window.api
+    group.update({max:1,moreLabel:()=>{group.update({max:3});return 'Obsolete'}})
+  })
+  await expect(group.getByRole('img')).toHaveCount(3)
+  await expect(group).not.toContainText('Obsolete')
+  await page.evaluate(()=>{
+    const {group}=window.api
+    group.update({max:1,moreLabel:()=>{group.destroy();return 'Obsolete'}})
+  })
+  await expect(group).toHaveCount(0)
+  await expect(page.locator('#keep')).toHaveText('Keep')
+})

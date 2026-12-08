@@ -22,3 +22,10 @@ test('group limits, overflow names and explicit labels are stable', () => {
   assert.equal(avatarGroupPresentation({items,max:Infinity}).hidden.length,0)
   assert.equal(avatarGroupPresentation({items,max:3,moreLabel:()=>{throw new Error('not called')}}).overflowName,'')
 })
+
+test('group rejects duplicate keys, including hidden items, before invoking the overflow label',()=>{
+  let called=false
+  const items=[{id:1,name:'First'},{id:1,name:'Duplicate'}]
+  assert.throws(()=>avatarGroupPresentation({items,max:1,moreLabel:()=>{called=true;return 'More'}}),/Duplicate avatar id/)
+  assert.equal(called,false)
+})
