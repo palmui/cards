@@ -19,7 +19,8 @@ export function mountProfileCard(host:HTMLElement,initial:NativeProfileCardOptio
   const media=make('div','palm-ui-card__inset palm-ui-profile-card__media');
   const header=make('header','palm-ui-profile-card__header'),identity=make('div','palm-ui-profile-card__identity');
   const heading=make('h2','palm-ui-card__heading');
-  do{heading.id='palm-profile-card-'+(++sequence);}while(document.getElementById(heading.id));
+  const tree=host.getRootNode() as Partial<Document|ShadowRoot>;
+  do{heading.id='palm-profile-card-'+(++sequence);}while(tree.getElementById?.(heading.id) ?? document.getElementById(heading.id));
   article.setAttribute('aria-labelledby',heading.id);identity.append(heading);header.append(identity);
   const description=make('p','palm-ui-card__description');
   const verified=make('span','palm-ui-profile-card__verified');verified.setAttribute('role','img');verified.append(cardIcon(document,'verified',16));
@@ -54,8 +55,8 @@ export function mountProfileCard(host:HTMLElement,initial:NativeProfileCardOptio
     }else stats.remove();
     contactText.data=props.contactLabel;save.setAttribute('aria-label',props.saveLabel);renderSaved();
   }
-  function toggle(){if(disposed||save.matches(':disabled'))return;saved=!saved;renderSaved();options.onSavedChange?.(saved);}
-  function contactAction(){if(!disposed&&!contact.matches(':disabled'))options.onContact?.();}
+  function toggle(event:MouseEvent){if(event.defaultPrevented||disposed||save.matches(':disabled'))return;saved=!saved;renderSaved();options.onSavedChange?.(saved);}
+  function contactAction(event:MouseEvent){if(!event.defaultPrevented&&!disposed&&!contact.matches(':disabled'))options.onContact?.();}
   save.addEventListener('click',toggle);contact.addEventListener('click',contactAction);
   try{render();host.append(article);}catch(error){destroy();throw error;}
   function destroy(){if(disposed)return;disposed=true;releasePhoto();save.removeEventListener('click',toggle);contact.removeEventListener('click',contactAction);article.remove();}

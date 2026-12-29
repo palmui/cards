@@ -93,3 +93,34 @@ test('duplicate hidden IDs do not change the current group or invoke overflow re
  await page.evaluate(()=>window.api.group.update({max:3}))
  await expect(page.getByRole('list').getByRole('img')).toHaveCount(3)
 })
+
+for (const dir of ['ltr', 'rtl']) {
+  test('a narrow stack retains wide initials, labels and overflow in ' + dir, async ({ page }) => {
+    await page.evaluate(dir => {
+      document.getElementById('host').dir = dir
+      const names = ['William Wilson', 'Alice Brown', 'Carol Jones', ...Array(8).fill('Another person')]
+      api.group.update({ items: names.map((name, id) => ({ id, name })), max: 3, size: 'sm', layout: 'stack' })
+    }, dir)
+    const group = page.locator('.palm-ui-avatar-group')
+    const avatars = group.getByRole('img')
+    await expect(avatars).toHaveCount(4)
+    for (const [index, name] of ['William Wilson', 'Alice Brown', 'Carol Jones'].entries()) {
+      await expect(avatars.nth(index)).toHaveAccessibleName(name)
+    }
+    await expect(avatars.last()).toHaveText('+8')
+    const label = group.locator('.palm-ui-avatar__fallback')
+    await expect(label).toHaveText(['WW', 'AB', 'CJ'])
+    for (const size of ['sm', 'md', 'lg', 'xl']) {
+      await page.evaluate(size => api.group.update({ size }), size)
+      expect(await label.evaluateAll(nodes => nodes.every(node => {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const text = range.getBoundingClientRect()
+        const box = node.getBoundingClientRect()
+        const next = node.closest('li').nextElementSibling.getBoundingClientRect()
+        return text.left >= box.left - 1 && text.right <= box.right + 1
+          && (getComputedStyle(node).direction === 'rtl' ? text.left >= next.right - 1 : text.right <= next.left + 1)
+      })), size).toBe(true)
+    }
+  })
+}

@@ -55,3 +55,112 @@ test('image replacement ignores retired failures, while current failures and bla
  await expect(media.locator('img')).toHaveCount(0);
  await expect(media.locator('.palm-ui-profile-card__placeholder')).toBeVisible();
 });
+
+for (const input of ['pointer', 'Space', 'Enter']) {
+  test('ProfileCard respects canceled actions from ' + input, async ({ page }) => {
+    const save = page.getByRole('button', { name: 'Save' })
+    const contact = page.getByRole('button', { name: 'Contact' })
+    const activate = button => input === 'pointer' ? button.click() : button.press(input)
+    const state = () => page.evaluate(() => [api.card.saved, api.events])
+    for (const button of [contact, save]) {
+      await button.evaluate(el => {
+        window.canceled = false
+        el.closest('article').addEventListener('click', event => {
+          event.preventDefault()
+          window.canceled = event.isTrusted && event.defaultPrevented
+        }, { capture: true, once: true })
+      })
+      await activate(button)
+      expect(await page.evaluate(() => window.canceled)).toBe(true)
+      expect.soft(await state()).toEqual([false, []])
+      await expect.soft(save).toHaveAttribute('aria-pressed', 'false', { timeout: 500 })
+    }
+    await activate(save)
+    await activate(contact)
+    expect(await state()).toEqual([true, [true, 'contact']])
+    await expect(save).toHaveAttribute('aria-pressed', 'true')
+  })
+}
+
+for (const mode of ['document', 'open', 'closed']) {
+  for (const collision of [false, true]) {
+    test('ProfileCard owns its heading in ' + mode + ' with collision=' + collision, async ({ page, browserName }) => {
+      await page.evaluate(({ mode, collision }) => {
+        api.card.destroy()
+        const holder = document.createElement('section')
+        document.body.append(holder)
+        const tree = mode === 'document' ? document : holder.attachShadow({ mode })
+        const parent = tree === document ? holder : tree
+        const sibling = document.createElement('h2')
+        sibling.textContent = 'Other heading'
+        // The fixture's original card consumed ID 1.
+        if (collision) sibling.id = 'palm-profile-card-2'
+        const host = document.createElement('div')
+        parent.append(sibling, host)
+        const card = api.mountProfileCard(host, { name: 'First profile' })
+        window.mounted = { tree, sibling, card, heading: host.querySelector('h2') }
+      }, { mode, collision })
+      const session = browserName === 'chromium' ? await page.context().newCDPSession(page) : null
+      for (const name of ['First profile', 'Updated profile']) {
+        const result = await page.evaluate(name => {
+          const { card, tree, sibling, heading } = mounted
+          if (name === 'Updated profile') card.update({ name })
+          const id = card.element.getAttribute('aria-labelledby')
+          return [tree.getElementById(id) === heading, heading.textContent, tree.querySelectorAll('#' + id).length, sibling.textContent]
+        }, name)
+        expect(result).toEqual([true, name, 1, 'Other heading'])
+        if (session) {
+          const { nodes } = await session.send('Accessibility.getFullAXTree')
+          expect(nodes.filter(n => n.role?.value === 'article').map(n => n.name?.value)).toEqual([name])
+        }
+      }
+      await session?.detach()
+      expect(await page.evaluate(() => { mounted.card.destroy(); return mounted.sibling.isConnected })).toBe(true)
+    })
+  }
+}
+
+for (const dir of ['ltr', 'rtl']) {
+  test('ProfileCard contains enlarged localized content and usable actions ' + dir, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 850 })
+    const profile = page.locator('.palm-ui-profile-card')
+    const contact = profile.getByRole('button', { name: 'Persönliche Nachricht senden' })
+    const save = profile.getByRole('button', { name: 'Save' })
+    await profile.evaluate((article, dir) => {
+      const host = article.parentElement
+      host.classList.add('palm-ui')
+      host.dir = dir
+      host.style.width = '180px'
+      document.documentElement.style.fontSize = '32px'
+      const options = {
+        name: 'Alex Morgan', description: 'Technische Dokumentation und Veröffentlichungen',
+        contactLabel: 'Persönliche Nachricht senden',
+        stats: [{ label: 'Bewertungen', value: '4.9', kind: 'rating' }, { label: 'Veröffentlichungen', value: '1234' }],
+      }
+      api.card.update(options)
+    }, dir)
+    await expect(contact).toBeVisible()
+    const contained = () => profile.evaluate(article => {
+      const card = article.getBoundingClientRect()
+      const inside = r => r.left >= card.left - 1 && r.right <= card.right + 1
+      const range = document.createRange()
+      return card.width <= 181 && [...article.querySelectorAll('h2, p, dt, dd, button')].every(el => {
+        range.selectNodeContents(el)
+        return inside(el.getBoundingClientRect()) && [...range.getClientRects()].every(inside)
+      })
+    })
+    expect(await contained()).toBe(true)
+    await contact.focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
+    await expect(save).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(save).toHaveAttribute('aria-pressed', 'true')
+    await page.evaluate(() => { api.card.update({ contactLabel: 'Contact', description: '', verified: false }) })
+    await expect(profile.getByRole('button', { name: 'Contact' })).toBeVisible()
+    expect(await contained()).toBe(true)
+    await expect(save).toBeFocused()
+    await expect(save).toHaveAttribute('aria-pressed', 'true')
+    expect(await page.evaluate(() => api.events)).toEqual(['contact', true])
+  })
+}
